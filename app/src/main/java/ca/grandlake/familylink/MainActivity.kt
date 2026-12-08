@@ -11,8 +11,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +34,8 @@ private val Mint = Color(0xFF72D6B2)
 private val Soft = Color(0xFFB8C7D1)
 private val family = listOf("Mom", "Grandma", "John", "Sarah")
 
+private enum class ConnectionMode { ONLINE, LOCAL, LORA, OFFLINE }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +49,8 @@ fun FamilyLinkApp() {
     val store = remember { LocalMessageStore(context) }
     var messages by remember { mutableStateOf(store.load()) }
     var expandedPerson by remember { mutableStateOf<String?>(null) }
+    // Until a real transport is connected, report the honest current state.
+    val connectionMode = ConnectionMode.OFFLINE
 
     val orderedPeople = family.sortedByDescending { person ->
         messages.filter { it.person == person }.maxOfOrNull { it.createdAt } ?: 0L
@@ -55,10 +63,15 @@ fun FamilyLinkApp() {
                     modifier = Modifier.fillMaxWidth().background(Panel).padding(horizontal = 18.dp, vertical = 17.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("FamilyLink", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                        Text("Family conversations", color = Soft, fontSize = 12.sp)
-                    }
+                    Text(
+                        "FamilyLink",
+                        modifier = Modifier.weight(1f),
+                        color = Color.White,
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    ConnectionIndicator(connectionMode)
+                    Spacer(Modifier.width(12.dp))
                     Icon(Icons.Rounded.Lock, contentDescription = "Encrypted on this device", tint = Mint)
                 }
                 Text(
@@ -102,6 +115,29 @@ fun FamilyLinkApp() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ConnectionIndicator(mode: ConnectionMode) {
+    val (label, tint) = when (mode) {
+        ConnectionMode.ONLINE -> "ONLINE" to Color(0xFF72D6B2)
+        ConnectionMode.LOCAL -> "LOCAL" to Color(0xFF69B7F2)
+        ConnectionMode.LORA -> "LoRa" to Color(0xFFE0AD55)
+        ConnectionMode.OFFLINE -> "OFFLINE" to Color(0xFFE0AD55)
+    }
+    val icon = when (mode) {
+        ConnectionMode.ONLINE -> Icons.Rounded.Cloud
+        ConnectionMode.LOCAL -> Icons.Rounded.Wifi
+        ConnectionMode.LORA -> Icons.Rounded.Radio
+        ConnectionMode.OFFLINE -> Icons.Rounded.CloudOff
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+        Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }
 }
 
