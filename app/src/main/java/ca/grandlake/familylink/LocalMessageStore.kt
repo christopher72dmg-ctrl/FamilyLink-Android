@@ -13,7 +13,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class FamilyMessage(val body: String, val createdAt: Long)
+data class FamilyMessage(val body: String, val createdAt: Long, val person: String = "Mom")
 
 class LocalMessageStore(context: Context) {
     private val file = File(context.filesDir, "family_messages.enc")
@@ -31,7 +31,11 @@ class LocalMessageStore(context: Context) {
         buildList {
             for (i in 0 until json.length()) {
                 val item = json.getJSONObject(i)
-                add(FamilyMessage(item.getString("body"), item.getLong("createdAt")))
+                add(FamilyMessage(
+                    item.getString("body"),
+                    item.getLong("createdAt"),
+                    item.optString("person", "Mom")
+                ))
             }
         }
     }.getOrDefault(emptyList())
@@ -39,7 +43,10 @@ class LocalMessageStore(context: Context) {
     fun save(messages: List<FamilyMessage>) {
         val json = JSONArray()
         messages.forEach { message ->
-            json.put(JSONObject().put("body", message.body).put("createdAt", message.createdAt))
+            json.put(JSONObject()
+                .put("body", message.body)
+                .put("createdAt", message.createdAt)
+                .put("person", message.person))
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
