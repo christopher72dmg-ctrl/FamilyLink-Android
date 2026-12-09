@@ -49,7 +49,17 @@ fun FamilyLinkApp() {
     val store = remember { LocalMessageStore(context) }
     var messages by remember { mutableStateOf(store.load()) }
     var expandedPerson by remember { mutableStateOf<String?>(null) }
-    // Until a real transport is connected, report the honest current state.
+    var nearbyDevices by remember { mutableStateOf<List<NearbyFamilyDevice>>(emptyList()) }
+    val peerDiscovery = remember(context) {
+        LocalPeerDiscovery(context, DeviceIdentityStore(context)) { devices ->
+            nearbyDevices = devices
+        }
+    }
+    DisposableEffect(peerDiscovery) {
+        peerDiscovery.start()
+        onDispose { peerDiscovery.stop() }
+    }
+    // Discovery is not a connected messaging session, so keep this honest.
     val connectionMode = ConnectionMode.OFFLINE
 
     val orderedPeople = family.sortedByDescending { person ->
@@ -85,6 +95,9 @@ fun FamilyLinkApp() {
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    item {
+                        NearbyDevicesPanel(nearbyDevices)
+                    }
                     items(orderedPeople, key = { it }) { person ->
                         val personMessages = messages.filter { it.person == person }.sortedBy { it.createdAt }
                         val latest = personMessages.lastOrNull()
@@ -111,6 +124,40 @@ fun FamilyLinkApp() {
                             lineHeight = 16.sp,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NearbyDevicesPanel(devices: List<NearbyFamilyDevice>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(15.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Wifi, contentDescription = null, tint = Mint, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Nearby FamilyLink phones", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+            if (devices.isEmpty()) {
+                Text(
+                    "Looking for other FamilyLink phones on this Wi-Fi…",
+                    color = Soft,
+                    fontSize = 12.sp
+                )
+            } else {
+                devices.forEach { device ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(device.displayName, color = Mint, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Found nearby • messaging connection not active yet", color = Soft, fontSize = 11.sp)
                     }
                 }
             }
